@@ -377,6 +377,89 @@ window fast. At the vendor'\''s Standard rates the same tokens cost about 6x les
         '^meter from [0-9]+% to [0-9]+%, so, on cost grounds, send a manual'\''s relevant chapters rather than$' \
         'a call; that 120-page document went to Gemini in one. A call that size draws noticeably on
 the Argon weekly limit, so, on cost grounds, send a manual'\''s relevant chapters rather than'
+      # Guard changes (2026-12-06): the live text takes its guard-file definition from a
+      # source that is not published. A reader has none, so the public copy names the
+      # project's own definition, the listing carries a self-contained starting point, and
+      # the sentence on the listing's exits drops a load failure only that source can have.
+      # Each block runs between public lines that stay put (the section heading and the
+      # first line of the paragraph after it, the listing's first line and its `def git`,
+      # the two lines of the exit sentence), which the replacement restores. A line added
+      # anywhere inside a block is replaced with it, and no anchor spells out what it
+      # removes. Every anchor is a whole public line, so a reworded one refuses.
+      redact_block 'playbook/guard-definition' \
+        '^### Guard changes in a review$' \
+        '^The listing compares two commits: `BASE` is `git merge-base origin/main HEAD`, taken before$' \
+        '### Guard changes in a review
+
+A change to a test, gate, CI workflow or other safeguard reaches the reviewer by name; it is
+not left to be noticed in the diff. Whoever writes the review brief lists the guard files
+the comparison touches, computed from the one definition of a guard file the project
+already uses (a test lock, a CI path filter), never from a second list. Where it has none,
+adapt `is_guard` in the listing below: the list then holds what that predicate matches,
+and the whole-diff read below records any safeguard change it misses.
+
+The listing compares two commits: `BASE` is `git merge-base origin/main HEAD`, taken before'
+      redact_block 'playbook/guard-definition-loader' \
+        '^python3 -I - "\$BASE" "\$HEAD" <<'\''PY'\''$' \
+        '^def git\(\*a\):$' \
+        'python3 -I - "$BASE" "$HEAD" <<'\''PY'\''
+import re, subprocess, sys
+# A starting point: replace it with the project'\''s own guard-file definition.
+GUARD = re.compile(
+    r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*\.py$|_test\.(py|go)$"
+    r"|\.(test|spec)\.[^/]+$|(^|/)(jest|vitest|playwright)\.config\.[^/]+$"
+    r"|(^|/)(conftest\.py|pytest\.ini|tox\.ini|\.pre-commit-config\.yaml)$"
+    r"|^\.(github/workflows|circleci|buildkite)/"
+    r"|(^|/)(\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml)$")
+def is_guard(p): return GUARD.search(p) is not None
+def git(*a):'
+      redact_block 'playbook/guard-definition-exit' \
+        '^empty list instead, when a commit cannot be resolved, the base equals the head, the$' \
+        '^definition cannot be loaded or git'\''s output cannot be read\.$' \
+        'empty list instead, when a commit cannot be resolved, the base equals the head or git'\''s
+output cannot be read.'
+      # Silent errors (2026-12-06): the live section is written for one particular lint
+      # scanner that is not published: its rule names, command line, exit codes, output
+      # cap and suppression comment. The whole section, from its heading to the next one
+      # (`## Seats`, which the replacement restores), becomes the same review practice
+      # written for whatever linter a project runs, so a line added anywhere in it upstream
+      # is replaced too, never passed through.
+      redact_block 'playbook/silent-errors' \
+        '^### Silent errors in a review$' \
+        '^## Seats$' \
+        '### Silent errors in a review
+
+A reviewer aid, not a gate. Where a project names critical paths and runs a linter with
+error-handling checks, the review brief carries that linter'\''s findings on the changed
+files in those paths. These defects pass tests and look like working code: a swallowed
+exception (an empty or log-only catch), an async call nobody awaits, a framework'\''s
+control-flow exception (a redirect, say) caught by a broad `try`, and an auth or database
+call whose error result is never checked. A linter'\''s exit code often ignores warnings, so
+a gate built on that code alone can pass all four.
+
+Whoever writes the brief lists the changed files with `git diff --name-only
+--diff-filter=d BASE HEAD -- <critical paths>` (all but deletions; `BASE` and `HEAD` as
+in § Guard changes) and, in a clean checkout of `HEAD`, runs the linter on each listed
+file it covers, warnings included and with no cap on the number of findings, keeping the
+full output as evidence. Read each exit code as the linter'\''s documentation defines it. A
+file it did not fully check, a language it does not read, or a check it skipped is
+reported as missing coverage, never as clean.
+
+The brief stays short: the linter'\''s name and version, `HEAD`, the evidence location and,
+per file, the exit code, the finding counts and every error-handling finding by line,
+those in or near the changed code marked. Other findings stay in the evidence. The
+reviewer'\''s normal diff read covers any suppression comment the diff adds or changes in
+those paths, since a scan never reports what a suppression hides.
+
+The reviewer reads each finding against the diff and the code around it, since a changed
+caller can make an old swallow matter, and classifies it under the review classes: a
+finding is a lead, not a defect. Moved or renamed code, a change outside the paths that
+alters how errors reach them, and deleted files are left to that normal read; the listing
+does not track them. The scan covers the linter'\''s mechanical checks in the listed files,
+nothing more. Each scan is recorded as a receipt (§ Verification receipts); this adds to
+§ Guard changes and replaces neither.
+
+## Seats'
       ;;
 
     codex-seat.sh)

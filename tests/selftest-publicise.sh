@@ -156,6 +156,37 @@ is measured, not stylistic: those are the passes where a miss is expensive AND i
 the fail-open sweep, the FAKELEDGER that was 9.9× low with every row present, a map that
 repeats its own error and looks identical to a correct one from the inside.
 
+### Guard changes in a review
+
+FIXPRIVATE-DEF stand-in for the unpublished guard-definition prose, line one.
+FIXPRIVATE-DEF stand-in for the unpublished guard-definition prose, line two.
+
+The listing compares two commits: `BASE` is `git merge-base origin/main HEAD`, taken before
+Portable listing prose after the first guard block that must survive untouched.
+
+python3 -I - "$BASE" "$HEAD" <<'PY'
+FIXPRIVATE-LOADER stand-in for the unpublished loader, line one.
+FIXPRIVATE-LOADER stand-in for the unpublished loader, line two.
+def git(*a):
+Portable listing code after the loader that must survive untouched.
+PY
+
+Portable listing prose before the exit sentence that must survive untouched.
+empty list instead, when a commit cannot be resolved, the base equals the head, the
+definition cannot be loaded or git's output cannot be read.
+Portable listing prose after the exit sentence that must survive untouched.
+
+Portable prose before the silent-errors section that must survive untouched.
+
+### Silent errors in a review
+
+FIXPRIVATE-SCANNER stand-in for the unpublished scanner section, line one.
+FIXPRIVATE-SCANNER stand-in for the unpublished scanner section, line two.
+
+## Seats
+
+Portable prose after the silent-errors section that must survive untouched.
+
 ## Briefing
 
 scored against the call log it reads as true (fakerepo `ops/judge.py`, 2026-08-22 raid).
@@ -443,6 +474,124 @@ if [ -z "$missing" ]; then
   ok "2026-10-24 rules: every replacement line present, the prose either side intact"
 else
   bad "2026-10-24 rules misfired, missing:$missing"
+fi
+# The 2026-12-06 rules: the guard-file definition (its prose, its loader and the exit
+# sentence that names a load failure) and the whole silent-errors section are written live
+# for sources that are not published. Their FIXPRIVATE stand-ins are kept OFF the fixture
+# deny-list, so their absence here is the rules' own work and not the deny-list's; the
+# first check makes sure it stays that way.
+if grep -qi -F -- FIXPRIVATE "$work/deny"; then
+  bad "stand-in FIXPRIVATE is on the fixture deny-list: its absence would not prove the rules ran"
+fi
+left=$(grep -n -e FIXPRIVATE -e 'definition cannot be loaded' "$work/out.MODEL-PLAYBOOK.md" || true)
+if [ -z "$left" ]; then
+  ok "2026-12-06 rules: no unpublished definition, loader, exit or scanner text survives"
+else
+  bad "2026-12-06 rules let unpublished content through: $(printf '%s' "$left" | tr '\n' '|')"
+fi
+# The whole region, byte for byte: each block becomes its full public replacement and
+# every portable line between and around the blocks comes out as it went in. A sample of
+# lines would pass a replacement with a line missing.
+sed -n '/^### Guard changes in a review$/,/^Portable prose after the silent-errors section/p' \
+  "$work/out.MODEL-PLAYBOOK.md" > "$work/region.got"
+cat > "$work/region.want" <<'REGION_EOF'
+### Guard changes in a review
+
+A change to a test, gate, CI workflow or other safeguard reaches the reviewer by name; it is
+not left to be noticed in the diff. Whoever writes the review brief lists the guard files
+the comparison touches, computed from the one definition of a guard file the project
+already uses (a test lock, a CI path filter), never from a second list. Where it has none,
+adapt `is_guard` in the listing below: the list then holds what that predicate matches,
+and the whole-diff read below records any safeguard change it misses.
+
+The listing compares two commits: `BASE` is `git merge-base origin/main HEAD`, taken before
+Portable listing prose after the first guard block that must survive untouched.
+
+python3 -I - "$BASE" "$HEAD" <<'PY'
+import re, subprocess, sys
+# A starting point: replace it with the project's own guard-file definition.
+GUARD = re.compile(
+    r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*\.py$|_test\.(py|go)$"
+    r"|\.(test|spec)\.[^/]+$|(^|/)(jest|vitest|playwright)\.config\.[^/]+$"
+    r"|(^|/)(conftest\.py|pytest\.ini|tox\.ini|\.pre-commit-config\.yaml)$"
+    r"|^\.(github/workflows|circleci|buildkite)/"
+    r"|(^|/)(\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml)$")
+def is_guard(p): return GUARD.search(p) is not None
+def git(*a):
+Portable listing code after the loader that must survive untouched.
+PY
+
+Portable listing prose before the exit sentence that must survive untouched.
+empty list instead, when a commit cannot be resolved, the base equals the head or git's
+output cannot be read.
+Portable listing prose after the exit sentence that must survive untouched.
+
+Portable prose before the silent-errors section that must survive untouched.
+
+### Silent errors in a review
+
+A reviewer aid, not a gate. Where a project names critical paths and runs a linter with
+error-handling checks, the review brief carries that linter's findings on the changed
+files in those paths. These defects pass tests and look like working code: a swallowed
+exception (an empty or log-only catch), an async call nobody awaits, a framework's
+control-flow exception (a redirect, say) caught by a broad `try`, and an auth or database
+call whose error result is never checked. A linter's exit code often ignores warnings, so
+a gate built on that code alone can pass all four.
+
+Whoever writes the brief lists the changed files with `git diff --name-only
+--diff-filter=d BASE HEAD -- <critical paths>` (all but deletions; `BASE` and `HEAD` as
+in § Guard changes) and, in a clean checkout of `HEAD`, runs the linter on each listed
+file it covers, warnings included and with no cap on the number of findings, keeping the
+full output as evidence. Read each exit code as the linter's documentation defines it. A
+file it did not fully check, a language it does not read, or a check it skipped is
+reported as missing coverage, never as clean.
+
+The brief stays short: the linter's name and version, `HEAD`, the evidence location and,
+per file, the exit code, the finding counts and every error-handling finding by line,
+those in or near the changed code marked. Other findings stay in the evidence. The
+reviewer's normal diff read covers any suppression comment the diff adds or changes in
+those paths, since a scan never reports what a suppression hides.
+
+The reviewer reads each finding against the diff and the code around it, since a changed
+caller can make an old swallow matter, and classifies it under the review classes: a
+finding is a lead, not a defect. Moved or renamed code, a change outside the paths that
+alters how errors reach them, and deleted files are left to that normal read; the listing
+does not track them. The scan covers the linter's mechanical checks in the listed files,
+nothing more. Each scan is recorded as a receipt (§ Verification receipts); this adds to
+§ Guard changes and replaces neither.
+
+## Seats
+
+Portable prose after the silent-errors section that must survive untouched.
+REGION_EOF
+if cmp -s "$work/region.got" "$work/region.want" \
+   && [ "$(grep -c -x -F '### Silent errors in a review' "$work/out.MODEL-PLAYBOOK.md")" -eq 1 ] \
+   && [ "$(grep -c -x -F '## Seats' "$work/out.MODEL-PLAYBOOK.md")" -eq 1 ]; then
+  ok "2026-12-06 rules: the region is exactly the public replacements and the portable lines"
+else
+  bad "2026-12-06 rules: the region is not the expected public text: $(diff "$work/region.want" "$work/region.got" | head -6 | tr '\n' '|')"
+fi
+# The heading after the region is outside the comparison above, so it is asserted directly.
+if has_line MODEL-PLAYBOOK.md "## Briefing"; then
+  ok "2026-12-06 rules: the heading after the region survives"
+else
+  bad "2026-12-06 rules: the heading after the region (## Briefing) is missing"
+fi
+# The published listing must run as a reader gets it: its starting-point predicate, taken
+# from the output, is run on paths it must and must not list (pyproject.toml is left to
+# the whole-diff read, as the prose says).
+sed -n '/^import re, subprocess, sys$/,/^def is_guard(p)/p' "$work/out.MODEL-PLAYBOOK.md" > "$work/guard.py"
+cat >> "$work/guard.py" <<'GUARD_EOF'
+want = {"tests/test_a.py": True, "web/app.test.ts": True, "conftest.py": True,
+        ".github/workflows/ci.yml": True, "ci/Jenkinsfile": True, ".circleci/config.yml": True,
+        "src/a.py": False, "web/app.ts": False, "pyproject.toml": False, "README.md": False}
+wrong = [p for p, w in want.items() if is_guard(p) != w]
+sys.exit("is_guard is wrong on: " + ", ".join(wrong) if wrong else 0)
+GUARD_EOF
+if guard_err=$(python3 -I "$work/guard.py" 2>&1); then
+  ok "2026-12-06 rules: the published is_guard runs and lists the guard paths, not the others"
+else
+  bad "2026-12-06 rules: the published is_guard does not run as written: $(printf '%s' "$guard_err" | tail -1)"
 fi
 # The current-primary paragraph (2026-11-18): two of its lines credit a decision to the
 # owner by name and are replaced; the four between and after them are portable and must
@@ -885,6 +1034,71 @@ expect_refusal "agy last-run opener" "$work/live/agy-seat.sh" \
 expect_refusal "agy last-run terminator" "$work/live/agy-seat.sh" \
   's/^# run logs), so nobody saw it break\./# run logs), and nobody saw it break./' \
   "agy/last-run (terminating anchor)"
+
+echo "2b''''. red — every 2026-12-06 rule refuses when either anchor moves or its section goes"
+expect_refusal "guard-definition opener" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^### Guard changes in a review$/### Guard changes in review/' \
+  "playbook/guard-definition (opening anchor)"
+expect_refusal "guard-definition terminator" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^The listing compares two commits: /The listing compares two commit ranges: /' \
+  "playbook/guard-definition (terminating anchor)"
+expect_refusal "guard-definition-loader opener" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^python3 -I - /python3 - /' \
+  "playbook/guard-definition-loader (opening anchor)"
+expect_refusal "guard-definition-loader terminator" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^def git(\*a):$/def git(*args):/' \
+  "playbook/guard-definition-loader (terminating anchor)"
+expect_refusal "guard-definition-exit opener" "$work/live/MODEL-PLAYBOOK.md" \
+  's/the base equals the head, the$/the base equals the head, or the/' \
+  "playbook/guard-definition-exit (opening anchor)"
+expect_refusal "guard-definition-exit terminator" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^definition cannot be loaded /definition fails to load /' \
+  "playbook/guard-definition-exit (terminating anchor)"
+expect_refusal "silent-errors opener" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^### Silent errors in a review$/### Silent errors in review/' \
+  "playbook/silent-errors (opening anchor)"
+expect_refusal "silent-errors terminator" "$work/live/MODEL-PLAYBOOK.md" \
+  's/^## Seats$/## Seat prices/' \
+  "playbook/silent-errors (terminating anchor)"
+expect_refusal "silent-errors section removed upstream" "$work/live/MODEL-PLAYBOOK.md" \
+  '/^### Silent errors in a review$/,/^## Seats$/d' \
+  "playbook/silent-errors (opening anchor)"
+
+echo "2b'''''. a line added upstream anywhere inside a 2026-12-06 block is replaced with it"
+# expect_absorbed <label> <ERE of the live line to add after>: not a refusal; the block
+# replaces the added line with the rest, so the run succeeds, the line is not published,
+# and the region is still exactly the public text the happy path compared.
+expect_absorbed() {
+  make_live
+  ADD_AFTER=$2 awk '{ print } $0 ~ ENVIRON["ADD_AFTER"] { print "FIXADDED line added upstream inside the block." }' \
+    "$work/live/MODEL-PLAYBOOK.md" > "$work/mutated"
+  if cmp -s "$work/mutated" "$work/live/MODEL-PLAYBOOK.md"; then
+    bad "$1: the mutation changed nothing — the case tests nothing"
+    return
+  fi
+  mv "$work/mutated" "$work/live/MODEL-PLAYBOOK.md"
+  if sh "$pub" "$work/live/MODEL-PLAYBOOK.md" > "$work/out.added" 2>"$work/err"; then
+    sed -n '/^### Guard changes in a review$/,/^Portable prose after the silent-errors section/p' \
+      "$work/out.added" > "$work/region.added"
+    if grep -q FIXADDED "$work/out.added"; then
+      bad "$1: the added line reached the output: $(grep -n FIXADDED "$work/out.added" | head -1)"
+    elif ! cmp -s "$work/region.added" "$work/region.want"; then
+      bad "$1: the region is not the expected public text: $(diff "$work/region.want" "$work/region.added" | head -4 | tr '\n' '|')"
+    else
+      ok "$1: the added line is replaced with the block, not published"
+    fi
+  else
+    bad "$1: publicise refused instead of replacing the line: $(head -1 "$work/err")"
+  fi
+}
+expect_absorbed "guard-definition, after the heading" '^### Guard changes in a review$'
+expect_absorbed "guard-definition, after its last line" '^FIXPRIVATE-DEF .* line two\.$'
+expect_absorbed "guard-definition-loader, before the first loader line" '^python3 -I - '
+expect_absorbed "guard-definition-loader, after the last loader line" '^FIXPRIVATE-LOADER .* line two\.$'
+expect_absorbed "guard-definition-exit, between its two lines" '^empty list instead, when a commit '
+expect_absorbed "silent-errors, after the heading" '^### Silent errors in a review$'
+expect_absorbed "silent-errors, at the end of the section" '^FIXPRIVATE-SCANNER .* line two\.$'
+make_live
 
 echo "2c. red — anchors present but out of order refuse (the awk's own guard)"
 make_live

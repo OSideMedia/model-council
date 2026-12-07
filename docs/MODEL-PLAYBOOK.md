@@ -15,6 +15,215 @@ even every seat agreeing — is a strong signal, not a mandate. Present the case
 pre-decide it, and never frame the overseer's own view as settled fact the user merely
 signs off on.
 
+### Verification receipts
+
+A material verification claim carries a receipt. Material: the claim decides a merge, a
+release, the next step or another consequential decision, or reaches the user as done or
+verified. Work that decides none of these needs no receipt: ordinary commands, read-only
+investigation, conversation and trivial docs. A material claim reached through any of them,
+a read included, still needs one.
+
+A receipt names five things:
+
+- **the command** as run;
+- **its own exit code**: the status of the command being verified, never of a later
+  reporting step (`; echo rc` reports echo's status, `| tail` reports tail's). A wrapper or
+  pipeline counts only where it demonstrably preserves that status (`set -o pipefail`,
+  `${pipestatus[1]}`, a runner's recorded exit);
+- **the result** in one line, with the count that shows the subject ran (115 passed,
+  0 skipped);
+- **where the evidence lives**: log path, CI run id, report or screenshot path;
+- **the code state tested**: a commit SHA, or the base SHA plus "uncommitted". A relevant
+  edit after the run voids the result unless its irrelevance is shown (the edit touches
+  nothing the check reads). Git status alone does not show the tree is unchanged: it names
+  changed files, not their contents.
+
+When the check is not a command, name the evidence that is: `file:line` quoted for a read,
+screenshot and server-log paths for a walk, frame or media paths for a watch, the user's words
+and date for their own observation. Never invent a command for it.
+
+Each claim takes one status. **PASS**: ran to completion on that code state and passed.
+**FAIL**: ran and failed. **BLOCKED**: could not run. **NOT RUN**: not attempted. BLOCKED
+and NOT RUN give the reason, never invented execution evidence. **UNVERIFIED**: no receipt,
+or a receipt the evidence does not match.
+
+The receiver applies the one law above before relaying. Every load-bearing claim, one that
+materially decides a merge, a release or another consequential decision, is matched against
+relevant evidence the author did not write: the GitHub check, the Codex launcher's `.log`,
+or a rerun where no such evidence exists. Supplementary, lower-risk claims may be
+spot-checked. Read existing logs and CI evidence before rerunning a suite. A claim that does
+not match goes on as UNVERIFIED, never upgraded.
+
+**Paste into every Codex brief, and into any subagent brief whose return includes a material
+verification claim** (Codex never reads this file):
+
+> A material verification claim is one that decides a merge, a release, the next step or
+> another consequential decision, or is reported to the user as done or verified. Give each
+> one a receipt: the command as run; the exit code of that command itself, not of a later
+> reporting step; a one-line result with counts; the log or report path; and the commit
+> or tree state tested (a relevant edit after the run voids it unless shown irrelevant).
+> Mark each PASS, FAIL, BLOCKED, NOT RUN or UNVERIFIED; BLOCKED and NOT RUN give the
+> reason, never invented output. Where the check is not a command, give the actual
+> evidence (file:line, screenshot or log path). Work that decides none of these needs no
+> receipt: ordinary commands, read-only investigation, conversation and trivial docs. A
+> material claim reached through any of them, a read included, still needs one; without
+> it, it is UNVERIFIED, not done.
+
+### Guard changes in a review
+
+A change to a test, gate, CI workflow or other safeguard reaches the reviewer by name; it is
+not left to be noticed in the diff. Whoever writes the review brief lists the guard files
+the comparison touches, computed from the one definition of a guard file the project
+already uses (a test lock, a CI path filter), never from a second list. Where it has none,
+adapt `is_guard` in the listing below: the list then holds what that predicate matches,
+and the whole-diff read below records any safeguard change it misses.
+
+The listing compares two commits: `BASE` is `git merge-base origin/main HEAD`, taken before
+the merge, and `HEAD` is the commit under review. Only a review of that committed
+comparison produces the record below, so commit before the review that is to count. A
+review of uncommitted work may use the same classes, but it is provisional: the listing
+does not cover it, its brief says so, and it records nothing.
+
+```zsh
+python3 -I - "$BASE" "$HEAD" <<'PY'
+import re, subprocess, sys
+# A starting point: replace it with the project's own guard-file definition.
+GUARD = re.compile(
+    r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*\.py$|_test\.(py|go)$"
+    r"|\.(test|spec)\.[^/]+$|(^|/)(jest|vitest|playwright)\.config\.[^/]+$"
+    r"|(^|/)(conftest\.py|pytest\.ini|tox\.ini|\.pre-commit-config\.yaml)$"
+    r"|^\.(github/workflows|circleci|buildkite)/"
+    r"|(^|/)(\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml)$")
+def is_guard(p): return GUARD.search(p) is not None
+def git(*a):
+    r = subprocess.run(["git", *a], stdout=subprocess.PIPE, check=True)
+    return r.stdout.decode("utf-8", "surrogateescape")
+def sha(rev):
+    return git("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").strip()
+base, head = (sha(r) for r in sys.argv[1:])
+if base == head:
+    sys.exit("BLOCKED: base equals head, so nothing would be compared")
+t = git("diff", "-z", "--name-status", "--no-renames", "--no-relative",
+        "--ignore-submodules=none", base, head, "--").split("\0")
+if t.pop() != "" or len(t) % 2 or not all(t):
+    sys.exit("BLOCKED: unreadable git diff output")
+rows = list(zip(t[::2], t[1::2]))
+hits = [(st, p) for st, p in rows if is_guard(p)]
+print(f"compared {base}..{head}: changes: {len(rows)}, guard files: {len(hits)}")
+for st, p in hits: print(" ", st, repr(p))
+PY
+```
+
+It reads git's NUL-separated output for the whole repository, wherever in it the command
+runs, and prints each name as a quoted Python string, so no two names print alike (a byte
+that is not UTF-8 shows as `\udcff`, a backslash as `\\`). It lists additions, edits,
+mode changes, deletions and submodule pointer moves; a rename shows as its old path
+deleted and its new path added, so a test moved out of a guarded path still lists. Its
+first line names the two commits it compared. It exits non-zero, and never prints an
+empty list instead, when a commit cannot be resolved, the base equals the head or git's
+output cannot be read.
+
+The listing is a reviewer aid, not an enforcement or security boundary. It covers the two
+named commits and nothing else: no uncommitted or ignored file, no other branch. It runs
+git under the local configuration and environment; a setting that changes what `git diff`
+reports, other than the relative-path one it overrides, is outside it. The list is a
+floor: the reviewer still reads the whole committed diff, and records any safeguard
+change it finds outside the list, test configuration in `pyproject.toml` included, in
+the same classes, marked "outside the list".
+
+The reviewer classifies each guarantee a listed file changes:
+
+- **UNCHANGED**: the edit does not touch what the file checks (a comment, a name). A rename
+  or move is UNCHANGED only when the runner still discovers and runs it as before.
+- **STRENGTHENED**: it now catches more: a new test, a tighter assertion, a wider subject.
+- **NEUTRAL**: the checking was restructured; it catches and passes the same inputs.
+- **WEAKENED**: it catches less. Name what the old version caught that the new one does
+  not (an input, a defect, a path), and class it MATERIAL or not under the review classes.
+  A deletion, a move out of the list, or a rename that changes discovery or execution is
+  WEAKENED unless the same guarantee is found elsewhere (`file:line`).
+
+One file can strengthen one guarantee and weaken another. It counts under the worse class,
+both are named, and an improvement never offsets a weakening. Each class rests on evidence:
+a `file:line` read, or the red proof on a copy (CLAUDE.md § A guard is only as good as what
+it is allowed to see). A class that decides the merge is a material claim under
+§ Verification receipts.
+
+The verdict ends with one line, in this order, copied verbatim into the PR body's review
+section, or, with no PR, into the existing review record for the change:
+
+    Guarantees (<reader>, <base>..<head>): <j> weakened MATERIAL, <k> weakened,
+    <k> strengthened, <k> neutral, <k> unchanged; <n> of <m> changes listed,
+    <x> outside the list
+
+or, only when no listed file changed and the whole-diff read found no safeguard change
+outside the list, `Guarantees (<reader>, <base>..<head>): no safeguard touched (0 of <m>
+changes listed, 0 safeguard changes outside the list)`. A safeguard change outside the
+list always takes the full line, even with no listed file changed. The base and head are
+the listing's own, from the last review round, so the comparison can be rerun later with
+those SHAs. Never recompute a merge base after the merge: it compares the merged commit
+with itself.
+
+This section adds one escalation and no approvals. A MATERIAL weakening blocks under
+CLAUDE.md § Review depth and stopping: the author restores the guarantee in a correction
+round or, where weakening it is the point of the change, the user decides, with what stops
+being caught in front of them. Adding tests, tightening assertions and refactoring need no
+additional approval under this section. Every existing guard-repository rule, review tier
+and approval stays as it is, and any other MATERIAL finding still blocks as before.
+
+**Paste into a Codex or subagent review brief, under the computed list:**
+
+> The list above holds every file in the committed comparison it names that the guard
+> definition matches (tests, gates, CI and their config), computed, not chosen. It is a
+> floor, not an inventory of every safeguard; a rename appears as a deletion and an
+> addition. Classify each guarantee a listed file changes as UNCHANGED, STRENGTHENED,
+> NEUTRAL or WEAKENED, with evidence (file:line, or a run on a copy). A file can be both
+> STRENGTHENED and WEAKENED: count it under the worse, name both, and never let an
+> improvement offset a weakening. For WEAKENED, name what the old version caught that the
+> new one does not, and whether that is MATERIAL. A deletion, a move out of the list, or a
+> rename that changes discovery or execution is WEAKENED unless you find the same
+> guarantee elsewhere (file:line). The list is a floor: read the whole diff and record
+> any safeguard change outside it, test configuration in pyproject.toml included, the
+> same way, marked outside the list. Nothing outside the named comparison is covered.
+> End with one line: Guarantees (<you>, <base>..<head>): <j> weakened MATERIAL,
+> <k> weakened, <k> strengthened, <k> neutral, <k> unchanged; <n> of <m> changes
+> listed, <x> outside the list. Use the short line only when no listed file changed and
+> the whole-diff read found no safeguard change outside the list. In that case, end with
+> `Guarantees (<you>, <base>..<head>): no safeguard touched (0 of <m> changes listed,
+> 0 safeguard changes outside the list)`. A safeguard change outside the list always
+> requires the full line, even when no listed file changed.
+
+### Silent errors in a review
+
+A reviewer aid, not a gate. Where a project names critical paths and runs a linter with
+error-handling checks, the review brief carries that linter's findings on the changed
+files in those paths. These defects pass tests and look like working code: a swallowed
+exception (an empty or log-only catch), an async call nobody awaits, a framework's
+control-flow exception (a redirect, say) caught by a broad `try`, and an auth or database
+call whose error result is never checked. A linter's exit code often ignores warnings, so
+a gate built on that code alone can pass all four.
+
+Whoever writes the brief lists the changed files with `git diff --name-only
+--diff-filter=d BASE HEAD -- <critical paths>` (all but deletions; `BASE` and `HEAD` as
+in § Guard changes) and, in a clean checkout of `HEAD`, runs the linter on each listed
+file it covers, warnings included and with no cap on the number of findings, keeping the
+full output as evidence. Read each exit code as the linter's documentation defines it. A
+file it did not fully check, a language it does not read, or a check it skipped is
+reported as missing coverage, never as clean.
+
+The brief stays short: the linter's name and version, `HEAD`, the evidence location and,
+per file, the exit code, the finding counts and every error-handling finding by line,
+those in or near the changed code marked. Other findings stay in the evidence. The
+reviewer's normal diff read covers any suppression comment the diff adds or changes in
+those paths, since a scan never reports what a suppression hides.
+
+The reviewer reads each finding against the diff and the code around it, since a changed
+caller can make an old swallow matter, and classifies it under the review classes: a
+finding is a lead, not a defect. Moved or renamed code, a change outside the paths that
+alters how errors reach them, and deleted files are left to that normal read; the listing
+does not track them. The scan covers the linter's mechanical checks in the listed files,
+nothing more. Each scan is recorded as a receipt (§ Verification receipts); this adds to
+§ Guard changes and replaces neither.
+
 ## Seats
 
 Prices below are USD per million tokens, standard synchronous API, read raw from the
